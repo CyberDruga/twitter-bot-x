@@ -39,6 +39,8 @@ func Webhook(w http.ResponseWriter, r *http.Request) {
 
 		defer r.Body.Close()
 
+		log.Info("Event received. Validating...")
+
 		// INFO: validation
 		var data []byte
 		if tmp, err := io.ReadAll(r.Body); err != nil {
@@ -78,6 +80,7 @@ func Webhook(w http.ResponseWriter, r *http.Request) {
 			"headers", r.Header,
 			"data", string(data))
 
+		log.Info("Event validated!")
 		// INFO: Validation end
 
 		var event WebhookMessage
@@ -89,14 +92,20 @@ func Webhook(w http.ResponseWriter, r *http.Request) {
 		}
 
 		for rule := range config.Rules.RulesFromTag(event.Data.Tag) {
-			var message = fmt.Sprintf("https://fixupx.com/i/status/%s", event.Data.Payload.Id)
+			var message = fmt.Sprintf("%s\nhttps://fixupx.com/i/status/%s", rule.Message, event.Data.Payload.Id)
+
+			log.Info("Executing rule",
+				"tag", event.Data.Tag,
+				"message", message)
 
 			SendWebhookMessage(rule.WebhookUrl, message)
 		}
 
+		log.Info("Event ended with no problems")
 		fmt.Fprint(w, "OK!")
 
 	default: // GET method
+		log.Info("Authenticating...")
 		r.ParseForm()
 
 		log.Debug("Parsing GET", "r.Form", r.Form)
@@ -127,6 +136,8 @@ func Webhook(w http.ResponseWriter, r *http.Request) {
 
 		fmt.Fprint(w, string(data))
 
+		log.Info("Authenticated")
+
 	}
 }
 
@@ -143,6 +154,8 @@ func main() {
 	}
 
 	http.HandleFunc("/twitter-webhook", Webhook)
+
+	log.Info("Server starting...")
 
 	log.Fatal(http.ListenAndServe(":8080", nil))
 
